@@ -2,36 +2,55 @@
 
 ## Run the Omni3WD simulation
 
-The Gazebo launcher uses the Omni3WD model from `src/omnibot_description` and
-its three-wheel ROS 2 controller from `src/omnibot_control`. The model includes
-the LiDAR and three cameras needed by the existing semantic simulation.
+Needs ROS 2 Jazzy + Gazebo Harmonic, plus:
+`sudo apt install ros-jazzy-ros-gz ros-jazzy-gz-ros2-control ros-jazzy-omni-wheel-drive-controller ros-jazzy-joint-state-broadcaster ros-jazzy-teleop-twist-keyboard`
+
+Run everything from the repo root (checkpoints are looked up in `./artifacts/checkpoints`).
 
 ```bash
 cd ~/DiskD/RoboticsWorks/scs_robot
 colcon build --packages-select omnibot_control omnibot_description \
   semantic_comm_core semantic_comm_runtime
 source install/setup.bash
-ros2 launch semantic_comm_runtime sim.launch.py control_mode:=joystick
 ```
 
-This opens the Omni3WD robot in `world_citySpace.sdf` by default.
-
-For semantic navigation instead of joystick control:
+**1. Drive it by hand (no gamepad needed)**
 
 ```bash
-ros2 launch semantic_comm_runtime sim.launch.py control_mode:=semantic
+ros2 launch semantic_comm_runtime sim.launch.py control_mode:=none
+# second terminal
+ros2 run teleop_twist_keyboard teleop_twist_keyboard
 ```
 
-The existing nodes continue publishing `geometry_msgs/Twist` on `/cmd_vel`.
-During simulation, `cmd_vel_stamper_node` converts those commands to the
-`TwistStamped` input expected by `omnibot_controller`.
+With a gamepad use `control_mode:=joystick` (hold button 4 to enable).
 
-To use a different world, pass both its path and its internal SDF world name:
+**2. Train a model once** (about 3 min on CPU, writes `artifacts/checkpoints/{encoder,decoder}_snr10.pth`)
 
 ```bash
-ros2 launch semantic_comm_runtime sim.launch.py \
-  world_file:=/absolute/path/to/world.sdf world_name:=my_world
+WANDB_MODE=disabled ros2 run semantic_comm_core train_semcomm \
+  --snr-values 10 --epochs 12 --channel-type awgn
 ```
+
+**3. Autonomous semantic navigation**
+
+```bash
+ros2 launch semantic_comm_runtime sim.launch.py control_mode:=semantic snr:=10.0
+```
+
+Simple room world (recommended for evaluation):
+
+```bash
+ros2 launch semantic_comm_runtime sim.launch.py control_mode:=semantic \
+  world_file:=$(ros2 pkg prefix semantic_comm_runtime)/share/semantic_comm_runtime/assets/world/world_Basic.sdf \
+  world_name:=semantic_world spawn_x:=-1.0 spawn_y:=0.0 spawn_z:=0.05 spawn_yaw:=0.0
+```
+
+Useful topics: `/ground_truth/odom` (true pose from Gazebo, world frame),
+`/omnibot_controller/odom` (wheel odometry, over-reports ~20-25% due to wheel slip),
+`/semantic/decision` (0 fwd, 1 left, 2 right, 3 stop), `/scan`.
+
+`cmd_vel_stamper_node` converts `/cmd_vel` (Twist) to the `TwistStamped`
+input expected by `omnibot_controller`.
 
 ## Fast Start: Full Integration Bring-Up
 

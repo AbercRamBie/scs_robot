@@ -25,4 +25,5 @@ class Config:
 
     # ── Logging ──────────────────────────────────────────────
     project_name:   str   = "semcomm-robot"
+    checkpoint_dir: str   = "./artifacts/checkpoints"
     run_name:       str   = "occupancy_awgn_snr10"

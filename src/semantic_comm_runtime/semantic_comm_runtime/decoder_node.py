@@ -1,20 +1,23 @@
+import os
+
 import rclpy
 from rclpy.node import Node
 from std_msgs.msg import Float32MultiArray, Int32
 import torch
 from semantic_comm_core.decoder import SemanticDecoder
 
+DEFAULT_CKPT = os.path.join(os.getcwd(), 'artifacts', 'checkpoints', 'decoder_snr10.pth')
+
+
 class DecoderNode(Node):
 
     def __init__(self):
         super().__init__('decoder_node')
-        self.declare_parameter('decoder_checkpoint', '')
+        self.declare_parameter('decoder_checkpoint', DEFAULT_CKPT)
         self.declare_parameter('bottleneck_dim', 2)
         self.declare_parameter('output_dim', 4)
 
-        checkpoint_path = self.get_parameter(
-            'decoder_checkpoint'
-        ).get_parameter_value().string_value
+        checkpoint_path = self.get_parameter('decoder_checkpoint').value or DEFAULT_CKPT
         bottleneck_dim = self.get_parameter(
             'bottleneck_dim'
         ).get_parameter_value().integer_value
@@ -22,10 +25,10 @@ class DecoderNode(Node):
             'output_dim'
         ).get_parameter_value().integer_value
 
-        if not checkpoint_path:
-            raise ValueError(
-                'Parameter decoder_checkpoint is required and must point to a model file.'
-            )
+        if not os.path.isfile(checkpoint_path):
+            raise FileNotFoundError(
+                f'Decoder checkpoint not found: {checkpoint_path}. '
+                'Train first: ros2 run semantic_comm_core train_semcomm --snr-values 10')
 
         self.device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
         self.decoder = SemanticDecoder(

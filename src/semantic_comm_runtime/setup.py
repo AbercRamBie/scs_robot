@@ -18,8 +18,6 @@ setup(
             glob('config/*.yaml')),
         (os.path.join('share', package_name, 'assets/world'),
             glob('assets/world/*.sdf')),
-        (os.path.join('share', package_name, 'assets/robot'),
-            glob('assets/robot/*.sdf')),
     ],
     install_requires=['setuptools'],
     zip_safe=True,

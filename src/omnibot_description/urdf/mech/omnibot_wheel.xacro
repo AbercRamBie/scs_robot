@@ -17,7 +17,7 @@
       <child link="wheel_link_${num}"/>
       <origin xyz="${(base_radius + wheel_length/2) * cos(num*pi*2/3)} ${(base_radius + wheel_length/2) * sin(num*pi*2/3)} 0"
               rpy="0 0 ${(num*pi*2/3) + pi/2}"/>
-      <axis xyz="0 1 0"/>
+      <axis xyz="0 -1 0"/>
     </joint>
   </xacro:macro>
 

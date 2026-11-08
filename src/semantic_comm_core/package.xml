@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
 <package format="3">
-  <name>semcomm_core</name>
+  <name>semantic_comm_core</name>
   <version>0.0.0</version>
   <description>Semantic Communication System - core models, training, and evaluation utilities</description>
   <maintainer email="subashram773@gmail.com">subash</maintainer>

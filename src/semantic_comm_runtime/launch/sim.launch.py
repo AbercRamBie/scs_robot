@@ -49,7 +49,8 @@ def generate_launch_description():
 
     spawn_x_arg = DeclareLaunchArgument('spawn_x', default_value='2.0')
     spawn_y_arg = DeclareLaunchArgument('spawn_y', default_value='-18.0')
-    spawn_z_arg = DeclareLaunchArgument('spawn_z', default_value='0.0')
+    # City roads are ~0.1 m thick: spawning at z=0 buries the wheels in the road.
+    spawn_z_arg = DeclareLaunchArgument('spawn_z', default_value='0.15')
     spawn_yaw_arg = DeclareLaunchArgument('spawn_yaw', default_value='1.5708')
 
     snr_arg = DeclareLaunchArgument(
@@ -60,14 +61,14 @@ def generate_launch_description():
 
     encoder_checkpoint_arg = DeclareLaunchArgument(
         'encoder_checkpoint',
-        default_value='/home/subash/DiskD/RoboticsWorks/scs_robot/artifacts/checkpoints/encoder_snr10.pth',
-        description='Path to the encoder checkpoint file'
+        default_value='',
+        description='Encoder checkpoint (default: ./artifacts/checkpoints/encoder_snr10.pth)'
     )
 
     decoder_checkpoint_arg = DeclareLaunchArgument(
         'decoder_checkpoint',
-        default_value='/home/subash/DiskD/RoboticsWorks/scs_robot/artifacts/checkpoints/decoder_snr10.pth',
-        description='Path to the decoder checkpoint file'
+        default_value='',
+        description='Decoder checkpoint (default: ./artifacts/checkpoints/decoder_snr10.pth)'
     )
 
     joy_control_config_arg = DeclareLaunchArgument(
@@ -79,7 +80,7 @@ def generate_launch_description():
     control_mode_arg = DeclareLaunchArgument(
         'control_mode',
         default_value='joystick',
-        description='Control mode: joystick or semantic'
+        description='joystick | semantic | none (none = drive /cmd_vel yourself, e.g. teleop_twist_keyboard)'
     )
 
     gazebo = ExecuteProcess(
@@ -114,8 +115,6 @@ def generate_launch_description():
                 executable='create',
                 name='spawn_omnibot',
                 arguments=[
-                    '/clock@rosgraph_msgs/msg/Clock@gz.msgs.Clock',
-                    '/scan@sensor_msgs/msg/LaserScan@gz.msgs.LaserScan',
                     '-world', LaunchConfiguration('world_name'),
                     '-topic', 'robot_description',
                     '-name', 'omnibot',
@@ -236,8 +235,11 @@ def generate_launch_description():
     name='ros_gz_bridge',
     output='screen',
     arguments=[
-        '/scan@sensor_msgs/msg/LaserScan@gz.msgs.LaserScan',
+        '/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock',
+        '/scan@sensor_msgs/msg/LaserScan[gz.msgs.LaserScan',
+        '/ground_truth/odom@nav_msgs/msg/Odometry[gz.msgs.Odometry',
     ],
+    parameters=[{'use_sim_time': True}],
     )
 
     return LaunchDescription([

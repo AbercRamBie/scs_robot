@@ -21,7 +21,9 @@ def main() -> None:
     parser.add_argument('--bottleneck-dim', type=int, default=2)
     parser.add_argument('--epochs', type=int, default=80)
     parser.add_argument('--lr', type=float, default=3e-4)
-    parser.add_argument('--channel-type', type=str, default='rayleigh')
+    parser.add_argument('--channel-type', type=str, default='rayleigh',
+                        help='rayleigh or awgn (channel_node in ROS uses awgn)')
+    parser.add_argument('--n-train', type=int, default=8000)
     parser.add_argument(
         '--run-name-prefix',
         type=str,
@@ -40,6 +42,7 @@ def main() -> None:
             epochs=args.epochs,
             lr=args.lr,
             channel_type=args.channel_type,
+            n_train=args.n_train,
             run_name=f'{args.run_name_prefix}_{snr}dB'
         )
         print(f'\nTraining with {args.channel_type} channel at SNR = {snr} dB')

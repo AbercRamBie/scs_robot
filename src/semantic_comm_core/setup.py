@@ -1,6 +1,6 @@
 from setuptools import find_packages, setup
 
-package_name = 'semcomm_core'
+package_name = 'semantic_comm_core'
 
 setup(
     name=package_name,

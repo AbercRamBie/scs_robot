@@ -1,32 +1,46 @@
+import os
+
 import torch
 import torch.optim as optim
-import wandb
 from tqdm import tqdm
-from encoder import SemanticEncoder
-from decoder import SemanticDecoder
-from channel_layer import ChannelLayer
-from vib import vib_loss, reparametrize
-from occupancy import get_dataloaders
-from config import Config
-from rayleigh import RayleighChannel
+
+from semantic_comm_core.channel_layer import ChannelLayer
+from semantic_comm_core.config import Config
+from semantic_comm_core.decoder import SemanticDecoder
+from semantic_comm_core.encoder import SemanticEncoder
+from semantic_comm_core.occupancy import get_dataloaders
+from semantic_comm_core.rayleigh import RayleighChannel
+from semantic_comm_core.vib import reparametrize, vib_loss
+
+try:
+    import wandb
+except ImportError:  # wandb is optional
+    wandb = None
+
 
 def train(cfg: Config):
 
     # ── Setup ─────────────────────────────────────────────────
-    wandb.init(project=cfg.project_name,
-               name=cfg.run_name,
-               config=cfg.__dict__,
-               dir="./artifacts/wandb")
+    use_wandb = wandb is not None and os.environ.get('WANDB_MODE') != 'disabled'
+    if use_wandb:
+        wandb.init(project=cfg.project_name,
+                   name=cfg.run_name,
+                   config=cfg.__dict__,
+                   dir="./artifacts/wandb")
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    os.makedirs(cfg.checkpoint_dir, exist_ok=True)
+    tag = f"snr{cfg.snr_db_train:g}"
+    enc_path = os.path.join(cfg.checkpoint_dir, f"encoder_{tag}.pth")
+    dec_path = os.path.join(cfg.checkpoint_dir, f"decoder_{tag}.pth")
 
     # ── Models ────────────────────────────────────────────────
     encoder = SemanticEncoder(bottleneck_dim=cfg.bottleneck_dim).to(device)
     decoder = SemanticDecoder(bottleneck_dim=cfg.bottleneck_dim,
                               hidden_dims=cfg.decoder_hidden).to(device)
     if cfg.channel_type == "rayleigh":
-       channel = RayleighChannel(snr_db=cfg.snr_db_train).to(device)
+        channel = RayleighChannel(snr_db=cfg.snr_db_train).to(device)
     else:
-       channel = ChannelLayer(snr_db=cfg.snr_db_train).to(device)
+        channel = ChannelLayer(snr_db=cfg.snr_db_train).to(device)
     params    = list(encoder.parameters()) + list(decoder.parameters())
     optimizer = optim.Adam(params, lr=cfg.lr)
 
@@ -75,9 +89,8 @@ def train(cfg: Config):
         with torch.no_grad():
             for X, Y in val_dl:
                 X, Y        = X.to(device), Y.to(device)
-                mu, log_var = encoder(X)
-                Z           = reparametrize(mu, log_var)
-                Z_hat       = channel(Z)
+                mu, _       = encoder(X)
+                Z_hat       = channel(mu)   # same as runtime: mean -> channel
                 Y_pred      = decoder(Z_hat)
 
                 preds    = Y_pred.argmax(dim=1)
@@ -96,9 +109,18 @@ def train(cfg: Config):
             "snr_db":          cfg.snr_db_train,
             "beta":            cfg.beta,
         }
-        wandb.log(log)
+        print(f"epoch {epoch+1:03d}  loss {log['train/loss']:.3f}  val_acc {val_acc:.3f}")
+        if use_wandb:
+            wandb.log(log)
+
+        # ── Save best checkpoint (used by encoder_node / decoder_node) ──
         if val_acc > best_val_acc:
             best_val_acc = val_acc
-    wandb.finish()
+            torch.save(encoder.state_dict(), enc_path)
+            torch.save(decoder.state_dict(), dec_path)
+
+    print(f"best val_acc {best_val_acc:.3f} -> saved {enc_path}, {dec_path}")
+    if use_wandb:
+        wandb.finish()
 
     return encoder, decoder, channel
