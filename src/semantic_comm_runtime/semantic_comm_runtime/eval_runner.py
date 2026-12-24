@@ -34,7 +34,7 @@ class EvalRunner(Node):
         self.declare_parameter('csv_path','results/eval_rule.csv')
         self.declare_parameter('goals_file','')
 
-        self.method = self.get_paramter('method').value
+        self.method = self.get_parameter('method').value
         self.snr_db = float(self.get_parameter('snr_db').value)
         self.world = self.get_parameter('world').value
         self.runs = int(self.get_parameter('runs').value)
@@ -44,12 +44,15 @@ class EvalRunner(Node):
 
         #-----goals-----#
         self.goals = self.load_goals(goals_file)
-        self.get_logger().infor(f'Loaded {len(self.goals)} goals: {self.goals}')
+        self.get_logger().info(f'Loaded {len(self.goals)} goals: {self.goals}')
 
         self.pose = None
         self.min_scan = math.inf
 
+        self.create_subscription(Odometry, '/omnibot_controller/odom', self.on_odom, 10)
+        self.create_subscription(LaserScan, '/scan', self.on_scan, 10)
         self.goal_pub = self.create_publisher(Point, '/goal', 10)
+        self.enable_pub = self.create_publisher(Bool, '/policy/enable', 10)
 
     def load_goals(self, goals_file):
         if not goals_file:
@@ -64,13 +67,16 @@ class EvalRunner(Node):
             data = yaml.safe_load(f)
         return [tuple(float(v) for v in g) for g in data['goals']]
 
-    # continue after this
     def on_odom(self, msg):
             x = msg.pose.pose.position.x
             y = msg.pose.pose.position.y
             yaw = self.get_yaw_from_quaternion(msg.pose.pose.orientation)
 
             self.pose = x,y,yaw
+
+    def get_yaw_from_quaternion(self, q):
+        return math.atan2(2 * (q.w * q.z + q.x * q.y),
+                          1 - 2 * (q.y ** 2 + q.z ** 2))
 
     def on_scan(self, msg):
          r = np.array(msg.ranges, dtype=float)
@@ -85,7 +91,7 @@ class EvalRunner(Node):
         while self.get_clock().now() < time_end:
             rclpy.spin_once(self, timeout_sec=0.05)
 
-    def teleport(self, msg):
+    def teleport(self):
         msg = Bool()
         msg.data = False
         self.enable_pub.publish(msg)
@@ -102,7 +108,7 @@ class EvalRunner(Node):
 
         result = subprocess.run(cmd, capture_output=True, text=True)
 
-        if result.returncode != 0 or 'data:true' not in result.stdout:
+        if result.returncode != 0 or 'data: true' not in result.stdout:
             self.get_logger().error(f'Teleport failed: {result.stderr} {result.stdout}')
             return False
 
@@ -116,13 +122,13 @@ class EvalRunner(Node):
         sx , sy, syaw = start
         rx, ry = rel_goal
 
-        gx = sx + rx.cos(syaw)- ry.sin(syaw)
-        gy = sy + rx.sin(syaw)+ ry.cos(syaw)
+        gx = sx + rx*math.cos(syaw)- ry*math.sin(syaw)
+        gy = sy + rx*math.sin(syaw)+ ry*math.cos(syaw)
 
         return (gx, gy)
 
     def run_episode(self, rel_goal):
-
+        self.get_logger().info(f'timeout_s = {self.timeout_s}')
         if not self.teleport():
             return ("teleport_failed" , 0.0, 0.0)
 
@@ -145,15 +151,24 @@ class EvalRunner(Node):
                 result = "success"
                 break
 
+            if self.min_scan < COLLISION_M:
+                result = "collision"
+                break
+
+            if elapsed > self.timeout_s:
+                result = "collision"
+                break
+
         stop = Bool()
         stop.data = False
         self.enable_pub.publish(stop)
+        return (result, elapsed, dist)
 
 def main(args=None):
     rclpy.init(args=args)
-    node = EvalRunner
+    node = EvalRunner()
 
-    fieldnames = ['method', 'snr_db', 'goal_id', 'run', 'result', 'times_s', 'final_dist_m']
+    fieldnames = ['method', 'snr_db', 'goal_id', 'run', 'result', 'time_s', 'final_dist_m']
 
     counts = {'success':0, 'collision':0, 'timeout':0, 'other':0}
 
@@ -181,7 +196,7 @@ def main(args=None):
             for goal_id, goal in enumerate(node.goals):
                 for run in range(node.runs):
                     result, time_s, final_dist = node.run_episode(goal)
-
+                print(repr(fieldnames)) 
                 writer.writerow({
                     'method': node.method,
                     'snr_db': node.snr_db,
