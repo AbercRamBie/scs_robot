@@ -83,6 +83,21 @@ def generate_launch_description():
         description='joystick | semantic | none (none = drive /cmd_vel yourself, e.g. teleop_twist_keyboard)'
     )
 
+    method_arg = DeclareLaunchArgument(
+        'method',
+        default_value="rule"
+    )
+
+    goal_x_arg = DeclareLaunchArgument(
+            'goal_x',
+            default_value="3.0"
+    )
+
+    goal_y_arg = DeclareLaunchArgument(
+            'goal_y',
+            default_value="1.0"
+    )
+
     gazebo = ExecuteProcess(
         cmd=['gz', 'sim', '-v', '4', '-r', LaunchConfiguration('world_file')],
         output='screen',
@@ -211,6 +226,25 @@ def generate_launch_description():
         parameters=[runtime_config]
     )
 
+    policy = TimerAction(
+        period = 15.0,
+        actions=[      
+            Node(
+                package='semantic_comm_runtime',
+                executable='policy_node',
+                name='policy_node',
+                output='screen',
+                condition=IfCondition(PythonExpression(["'", LaunchConfiguration('control_mode'), "' == 'policy'"])),
+                parameters=[{
+                    'use_sim_time': True,
+                    'method': LaunchConfiguration('method'),
+                    'goal_x': ParameterValue(LaunchConfiguration('goal_x'), value_type=float),
+                    'goal_y': ParameterValue(LaunchConfiguration('goal_y'), value_type=float),
+                }],
+            )
+        ],
+    )
+
     joy_driver = Node(
         package='joy',
         executable='joy_node',
@@ -237,6 +271,9 @@ def generate_launch_description():
     arguments=[
         '/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock',
         '/scan@sensor_msgs/msg/LaserScan[gz.msgs.LaserScan',
+        '/camera/front@sensor_msgs/msg/Image[gz.msgs.Image',
+        '/camera/left@sensor_msgs/msg/Image[gz.msgs.Image',
+        '/camera/right@sensor_msgs/msg/Image[gz.msgs.Image',
         '/ground_truth/odom@nav_msgs/msg/Odometry[gz.msgs.Odometry',
     ],
     parameters=[{'use_sim_time': True}],

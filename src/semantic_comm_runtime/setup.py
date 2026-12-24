@@ -38,6 +38,8 @@ setup(
             'cmd_vel_stamper_node = semantic_comm_runtime.cmd_vel_stamper_node:main',
             'robot_driver_node = semantic_comm_runtime.robot_driver_node:main',        
             'startup_scan_node = semantic_comm_runtime.startup_scan_node:main',
-            'vision_node = semantic_comm_runtime.vision_node:main',],
+            'vision_node = semantic_comm_runtime.vision_node:main',
+            'policy_node = semantic_comm_runtime.policy_node:main',
+            'eval_runner = semantic_comm_runtime.eval_runner:main',],
     },
 )

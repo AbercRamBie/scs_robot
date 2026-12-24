@@ -1,5 +1,7 @@
 <?xml version="1.0"?>
 <robot xmlns:xacro="http://ros.org/wiki/xacro">
+
+  <!-- ===================== LIDAR (unchanged) ===================== -->
   <link name="lidar_link">
     <visual>
       <geometry><cylinder radius="0.04" length="0.05"/></geometry>
@@ -28,21 +30,50 @@
     </sensor>
   </gazebo>
 
-  <gazebo reference="base_link">
-    <sensor name="camera_front" type="camera">
-      <pose>0.20 0 0.10 0 0 0</pose><always_on>true</always_on><update_rate>10</update_rate>
-      <camera><horizontal_fov>1.047</horizontal_fov><image><width>320</width><height>240</height><format>R8G8B8</format></image><clip><near>0.05</near><far>10</far></clip></camera>
-      <topic>/camera/front</topic>
-    </sensor>
-    <sensor name="camera_left" type="camera">
-      <pose>-0.10 0.173 0.10 0 0 2.094</pose><always_on>true</always_on><update_rate>10</update_rate>
-      <camera><horizontal_fov>1.047</horizontal_fov><image><width>320</width><height>240</height><format>R8G8B8</format></image><clip><near>0.05</near><far>10</far></clip></camera>
-      <topic>/camera/left</topic>
-    </sensor>
-    <sensor name="camera_right" type="camera">
-      <pose>-0.10 -0.173 0.10 0 0 -2.094</pose><always_on>true</always_on><update_rate>10</update_rate>
-      <camera><horizontal_fov>1.047</horizontal_fov><image><width>320</width><height>240</height><format>R8G8B8</format></image><clip><near>0.05</near><far>10</far></clip></camera>
-      <topic>/camera/right</topic>
-    </sensor>
-  </gazebo>
+  <!-- ===================== CAMERA MACRO ===================== -->
+  <!-- name: front/left/right   xyz/yaw: where it sits on base_link -->
+  <xacro:macro name="robot_camera" params="name xyz yaw">
+
+    <!-- visible camera body -->
+    <link name="camera_${name}_link">
+      <visual>
+        <geometry><box size="0.03 0.08 0.03"/></geometry>
+        <material name="black"/>
+      </visual>
+      <collision><geometry><box size="0.03 0.08 0.03"/></geometry></collision>
+      <inertial>
+        <mass value="0.05"/>
+        <inertia ixx="1e-5" ixy="0" ixz="0" iyy="1e-5" iyz="0" izz="1e-5"/>
+      </inertial>
+    </link>
+
+    <joint name="camera_${name}_joint" type="fixed">
+      <parent link="base_link"/>
+      <child link="camera_${name}_link"/>
+      <origin xyz="${xyz}" rpy="0 0 ${yaw}"/>
+    </joint>
+
+    <!-- sensor attached to the camera link (no <pose> needed now) -->
+    <gazebo reference="camera_${name}_link">
+      <sensor name="camera_${name}" type="camera">
+        <always_on>true</always_on>
+        <visualize>true</visualize>
+        <update_rate>10</update_rate>
+        <topic>/camera/${name}</topic>
+        <gz_frame_id>camera_${name}_link</gz_frame_id>
+        <camera>
+          <horizontal_fov>1.047</horizontal_fov>
+          <image><width>320</width><height>240</height><format>R8G8B8</format></image>
+          <clip><near>0.05</near><far>10</far></clip>
+        </camera>
+      </sensor>
+    </gazebo>
+
+  </xacro:macro>
+
+  <!-- ===================== THE THREE CAMERAS ===================== -->
+  <xacro:robot_camera name="front" xyz="0.20 0 0.10"       yaw="0"/>
+  <xacro:robot_camera name="left"  xyz="-0.10 0.173 0.10"  yaw="2.094"/>
+  <xacro:robot_camera name="right" xyz="-0.10 -0.173 0.10" yaw="-2.094"/>
+
 </robot>

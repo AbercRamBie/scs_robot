@@ -10,7 +10,7 @@
     <visual>
       <origin xyz="0 0 ${base_height / 2.0}" rpy="0 0 0"/>
       <geometry><cylinder radius="${base_radius}" length="${base_height}"/></geometry>
-      <material name="black"/>
+      <material name="yellow"/>
     </visual>
     <collision>
       <origin xyz="0 0 ${base_height / 2.0}" rpy="0 0 0"/>
